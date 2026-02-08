@@ -1,42 +1,25 @@
 pub mod stack;
 pub mod context;
+pub mod task;
+pub mod scheduler;
 
-use crate::stack::Stack;
-use crate::context::{Context, cx_switch};
+pub use scheduler::{spawn, run, yield_task};
+use crate::scheduler::SCHEDULER;
+use crate::task::State;
+use crate::context::cx_switch;
 
-pub struct Task {
-    pub ctx: Context,
-    _stack: Stack,
-}
-
-impl Task {
-    pub fn new(entry: fn()) -> Self {
-        let stack = Stack::allocate();
-        let mut ctx = Context::empty();
-        ctx.init(entry, stack.top());
-        
-        Self {
-            ctx,
-            _stack: stack,
+pub(crate) fn task_exit() {
+    println!("task exited");
+    
+    SCHEDULER.with(|s| {
+        let mut sched = s.borrow_mut();
+        if let Some(current) = sched.current.as_mut() {
+            current.state = State::Terminated;
+            unsafe {
+                cx_switch(&mut current.ctx, &sched.main_ctx);
+            }
         }
-    }
-}
-
-pub struct Runtime {
-    pub main_ctx: Context,
-}
-
-impl Runtime {
-    pub fn new() -> Self {
-        Self {
-            main_ctx: Context::empty(),
-        }
-    }
-
-    /// Switches to the given context and saves current state in main_ctx.
-    pub fn switch_to(&mut self, target: *mut Context) {
-        unsafe {
-            cx_switch(&mut self.main_ctx, target);
-        }
-    }
+    });
+    
+    panic!("unreachable");
 }
