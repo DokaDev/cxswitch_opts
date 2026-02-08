@@ -5,6 +5,7 @@ use crate::stack::Stack;
 pub enum State {
     Ready,
     Running,
+    Waiting,
     Terminated,
 }
 
@@ -13,6 +14,8 @@ pub struct Task {
     pub state: State,
     pub ctx: Context,
     pub stack: Stack,
+    /// List of task IDs waiting for this task to finish.
+    pub waiters: Vec<u64>,
 }
 
 impl Task {
@@ -26,6 +29,7 @@ impl Task {
             state: State::Ready,
             ctx,
             stack,
+            waiters: Vec::new(),
         }
     }
 }
